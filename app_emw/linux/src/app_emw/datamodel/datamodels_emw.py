@@ -34,7 +34,7 @@ class ModelM7StatusChannel(pydantic.BaseModel):
     tx_ok: int = pydantic.Field(
         default=0,
         json_schema_extra=SchemaExtra(
-            unit="[1]",
+            unit="1",
             comment="Transmit ok count",
         ).dict,
     )
@@ -42,7 +42,7 @@ class ModelM7StatusChannel(pydantic.BaseModel):
     tx_err: int = pydantic.Field(
         default=0,
         json_schema_extra=SchemaExtra(
-            unit="[1]",
+            unit="1",
             comment="Transmit error count",
         ).dict,
     )
@@ -50,14 +50,14 @@ class ModelM7StatusChannel(pydantic.BaseModel):
     tx_last_err: int = pydantic.Field(
         default=0,
         json_schema_extra=SchemaExtra(
-            unit="[1]",
+            unit="1",
             comment="Last Transmit Error Code (absolute value)",
         ).dict,
     )
     rx_ok: int = pydantic.Field(
         default=0,
         json_schema_extra=SchemaExtra(
-            unit="[1]",
+            unit="1",
             comment="Receive ok count",
         ).dict,
     )
@@ -162,7 +162,7 @@ class ModelIrqX19_7(pydantic.BaseModel):
     irq_counter: int = pydantic.Field(
         default=0,
         json_schema_extra=SchemaExtra(
-            unit="[1]",
+            unit="1",
             comment="A counter incremented for each interrupt. It may wrap on overflow",
             cpp_type="uint16_t",
         ).dict,
@@ -170,7 +170,7 @@ class ModelIrqX19_7(pydantic.BaseModel):
     irq_dropped_counter: int = pydantic.Field(
         default=0,
         json_schema_extra=SchemaExtra(
-            unit="[1]",
+            unit="1",
             comment=(
                 "A counter incremented for each interrupt whose message is dropped "
                 "by the rate limit. It may wrap on overflow"
@@ -197,14 +197,14 @@ class ModelImuStatus(pydantic.BaseModel):
     measurement_count: int = pydantic.Field(
         default=0,
         json_schema_extra=SchemaExtra(
-            unit="[1]",
+            unit="1",
             comment="Count of measurements attempts",
         ).dict,
     )
     measurement_count_error: int = pydantic.Field(
         default=0,
         json_schema_extra=SchemaExtra(
-            unit="[1]",
+            unit="1",
             comment="Count of failed measurements",
         ).dict,
     )

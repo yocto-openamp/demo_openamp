@@ -2,7 +2,7 @@ import pathlib
 
 DIRECTORY_OF_THIS_FILE = pathlib.Path(__file__).parent
 DIRECTORY_DATA = DIRECTORY_OF_THIS_FILE.parent.parent.parent.parent / "data"
-assert DIRECTORY_DATA.is_dir()
+DIRECTORY_DATA.mkdir(exist_ok=True)
 
 
 PREFIX_M7 = "/m7"
