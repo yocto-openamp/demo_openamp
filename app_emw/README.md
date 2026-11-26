@@ -14,6 +14,7 @@ uv sync --all-extras
 ## Build and run
 
 ```bash
+./run_0_codegeneration.sh
 ./run_1_build_full.sh
 ./run_2_start.sh
 ```
