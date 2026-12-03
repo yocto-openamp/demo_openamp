@@ -37,13 +37,24 @@
 		},
 		"chat.tools.terminal.autoApprove": {
 			"command": true
-		}
+		},
+		// C/C++ completion: clangd picks up <app>/build/compile_commands.json
+		// automatically. The query-driver lets clangd ask the Zephyr cross
+		// compiler (extracted from the docker image to /opt) for its built-in
+		// include paths.
+		"clangd.path": "/usr/bin/clangd",
+		"clangd.arguments": [
+			"--query-driver=/opt/zephyr-sdk/**/arm-zephyr-eabi-*",
+			"--background-index"
+		],
+		"C_Cpp.intelliSenseEngine": "disabled"
 	},
 	"extensions": {
 		"recommendations": [
 			"charliermarsh.ruff",
 			"hediet.vscode-drawio",
 			"ms-python.python",
+			"llvm-vs-code-extensions.vscode-clangd",
 		]
 	}
 }

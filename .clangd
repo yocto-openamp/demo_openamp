@@ -1,0 +1,8 @@
+# clangd reads the compile_commands.json from <app>/build/.
+# Remove GCC-only flags that clang does not understand.
+CompileFlags:
+  Remove:
+    - -mfp16-format=*
+    - -fno-reorder-functions
+    - -fno-defer-pop
+    - -specs=*
