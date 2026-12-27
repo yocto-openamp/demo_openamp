@@ -129,7 +129,13 @@ void Transport::ipm_callback(const struct device *, void *context,
 
 int Transport::mailbox_notify(void *priv, std::uint32_t id) {
     auto &transport = *static_cast<Transport *>(priv);
+#if defined(CONFIG_SOC_FAMILY_TI_K3)
+    // Linux ti_k3_common.c: The message is the vring id.
+    std::uint32_t message = id;
+#else
+    // Linux imx_rproc.c: The vring id is in the upper 16 bits.
     std::uint32_t message = id << 16;
+#endif
 
     LOG_DBG("Notify mailbox: vring=%" PRIu32 ", channel=%d", id,
             CONFIG_OPENAMP_RSC_TABLE_IPM_TX_ID);

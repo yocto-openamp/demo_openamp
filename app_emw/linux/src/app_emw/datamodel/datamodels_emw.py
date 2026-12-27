@@ -4,25 +4,6 @@ import pydantic
 from experiment_datadefinitions.utils.util_pydantic import SchemaExtra
 
 
-class ModelImuSHT40(pydantic.BaseModel):
-    model_config = pydantic.ConfigDict(validate_assignment=True)
-
-    temperature: float = pydantic.Field(
-        default=0.0,
-        json_schema_extra=SchemaExtra(
-            unit="[°C]",
-            comment="Temperature",
-        ).dict,
-    )
-    humidity: float = pydantic.Field(
-        default=0.0,
-        json_schema_extra=SchemaExtra(
-            unit="[%]",
-            comment="Humidity",
-        ).dict,
-    )
-
-
 class ModelM7StatusChannel(pydantic.BaseModel):
     cpp_filename: typing.ClassVar[str] = "m7_status_channel"
     """
@@ -59,24 +40,6 @@ class ModelM7StatusChannel(pydantic.BaseModel):
         json_schema_extra=SchemaExtra(
             unit="1",
             comment="Receive ok count",
-        ).dict,
-    )
-
-
-class ModelM7StatusIMU(pydantic.BaseModel):
-    cpp_filename: typing.ClassVar[str] = "m7_status_imu"
-
-    sample_fetch_err: int = pydantic.Field(
-        default=0,
-        json_schema_extra=SchemaExtra(
-            comment="IMU Sample Fetch Error",
-        ).dict,
-    )
-
-    sample_gap_max_us: int = pydantic.Field(
-        default=0,
-        json_schema_extra=SchemaExtra(
-            comment="IMU Sample Max Gap",
         ).dict,
     )
 
@@ -126,14 +89,7 @@ class ModelM7Status(pydantic.BaseModel):
         default_factory=lambda: ModelM7StatusZephyr(),
     )
 
-    status_imu: ModelM7StatusIMU = pydantic.Field(
-        default_factory=lambda: ModelM7StatusIMU(),
-    )
-
     channel_cmd: ModelM7StatusChannel = pydantic.Field(
-        default_factory=lambda: ModelM7StatusChannel(),
-    )
-    channel_imu: ModelM7StatusChannel = pydantic.Field(
         default_factory=lambda: ModelM7StatusChannel(),
     )
 
@@ -186,78 +142,6 @@ class ModelIrqX19_7(pydantic.BaseModel):
     )
 
 
-class ModelImuStatus(pydantic.BaseModel):
-    cpp_filename: typing.ClassVar[str] = "imu_status"
-    """
-    Used to name the generated files, e.g. generated_imu_status_struct.hpp
-    """
-
-    model_config = pydantic.ConfigDict(validate_assignment=True)
-
-    measurement_count: int = pydantic.Field(
-        default=0,
-        json_schema_extra=SchemaExtra(
-            unit="1",
-            comment="Count of measurements attempts",
-        ).dict,
-    )
-    measurement_count_error: int = pydantic.Field(
-        default=0,
-        json_schema_extra=SchemaExtra(
-            unit="1",
-            comment="Count of failed measurements",
-        ).dict,
-    )
-    accel_x: float = pydantic.Field(
-        default=0.0,
-        json_schema_extra=SchemaExtra(
-            unit="m/s^2",
-            comment="Accel",
-            format="%0.3f",
-        ).dict,
-    )
-    accel_y: float = pydantic.Field(
-        default=0.0,
-        json_schema_extra=SchemaExtra(
-            unit="m/s^2",
-            comment="Accel",
-            format="%0.3f",
-        ).dict,
-    )
-    accel_z: float = pydantic.Field(
-        default=0.0,
-        json_schema_extra=SchemaExtra(
-            unit="m/s^2",
-            comment="Accel",
-            format="%0.3f",
-        ).dict,
-    )
-    gyro_x: float = pydantic.Field(
-        default=0.0,
-        json_schema_extra=SchemaExtra(
-            unit="rad/s",
-            comment="Gyro",
-            format="%0.3f",
-        ).dict,
-    )
-    gyro_y: float = pydantic.Field(
-        default=0.0,
-        json_schema_extra=SchemaExtra(
-            unit="rad/s",
-            comment="Gyro",
-            format="%0.3f",
-        ).dict,
-    )
-    gyro_z: float = pydantic.Field(
-        default=0.0,
-        json_schema_extra=SchemaExtra(
-            unit="rad/s",
-            comment="Gyro",
-            format="%0.3f",
-        ).dict,
-    )
-
-
 class ModelCommon(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(validate_assignment=True)
 
@@ -267,16 +151,6 @@ class ModelCommon(pydantic.BaseModel):
         le=1,
         json_schema_extra=SchemaExtra(
             comment="0: off, 1: started",
-        ).dict,
-    )
-
-    log_imu: int = pydantic.Field(
-        default=1,
-        ge=0,
-        le=1,
-        json_schema_extra=SchemaExtra(
-            comment="0: off, 1: loggin",
-            format="%d",
         ).dict,
     )
 
@@ -299,9 +173,6 @@ class ModelM7(pydantic.BaseModel):
     irk_X19_7: ModelIrqX19_7 = pydantic.Field(
         default_factory=lambda: ModelIrqX19_7(),
     )
-    imu_status: ModelImuStatus = pydantic.Field(
-        default_factory=lambda: ModelImuStatus(),
-    )
 
 
 class ModelA53(pydantic.BaseModel):
@@ -309,12 +180,6 @@ class ModelA53(pydantic.BaseModel):
 
     common: ModelCommon = pydantic.Field(
         default_factory=lambda: ModelCommon(),
-    )
-    sht40_intern: ModelImuSHT40 = pydantic.Field(
-        default_factory=lambda: ModelImuSHT40(),
-    )
-    sht40_extern: ModelImuSHT40 = pydantic.Field(
-        default_factory=lambda: ModelImuSHT40(),
     )
 
 

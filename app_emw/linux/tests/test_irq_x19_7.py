@@ -23,12 +23,6 @@ def test_irq_x19_7_is_dispatched_and_deserialized() -> None:
         irq_x19_7: datamodels_emw.ModelIrqX19_7 | None = None
 
         @typing.override
-        def handle_imu_status(
-            self, imu_status: datamodels_emw.ModelImuStatus
-        ) -> None:
-            raise AssertionError("unexpected")
-
-        @typing.override
         def handle_m7_status(self, m7_status: datamodels_emw.ModelM7Status) -> None:
             raise AssertionError("unexpected")
 

@@ -12,7 +12,7 @@ target_include_directories(app PRIVATE
 )
 target_sources(app PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../coreM7/src/openamp/lib_rpmsg.cpp
-	src/lib_imu.cpp
 	src/lib_irq_throttler.cpp
+	src/log_backend_trace.c
 	src/main.cpp
 )

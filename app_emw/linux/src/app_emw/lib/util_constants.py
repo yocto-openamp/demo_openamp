@@ -11,6 +11,5 @@ PREFIX_A53 = "/a53"
 NEXUS_PORT = 8001
 
 
-# These must match the endpoint names in main.cpp.
+# This must match the endpoint name in main.cpp.
 CHANNEL_NAME_CMD: str = "rpmsg-emw-CMD"
-CHANNEL_NAME_IMU: str = "rpmsg-emw-IMU"

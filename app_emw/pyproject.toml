@@ -5,7 +5,7 @@ build-backend = "pdm.backend"
 [project]
 name = "app_emw"
 version = "0.1.0"
-description = "EMW app running on a Toradex Verdin Board."
+description = "EMW app running on a phyBOARD-Electra AM64x."
 requires-python = ">=3.13"
 dependencies = [
     "pydantic>=2.0",
@@ -25,7 +25,6 @@ dev = [
     "pytest>=7.0",
     "mypy",
     "ruff",
-    "numpy",
 ]
 
 [tool.pdm]

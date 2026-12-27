@@ -1,10 +1,8 @@
 #include "generated_git_version.hpp"
 // Keep this order: generated_m7_status_struct.hpp references the other structs.
 #include "generated_m7_status_channel_struct.hpp"
-#include "generated_m7_status_imu_struct.hpp"
 #include "generated_m7_status_zephyr_struct.hpp"
 #include "generated_m7_status_struct.hpp"
-#include "lib_imu.hpp"
 #include "lib_irq_throttler.hpp"
 #include "lib_rpmsg.hpp"
 #include "messages.hpp"
@@ -51,47 +49,47 @@ IrqThrottler irq_throttler_timing_trig{
         .message_id = commands::MSG_ID_M7_to_A53::IRQ_X19_7,
     }};
 
-// The IrqX19_7 interrupt input at X19-7(SODIMM_22), see
-// prj_verdin_imx8mp.overlay.
+// The IrqX19_7 input, see prj_phyboard_electra_m4.overlay.
 const gpio_dt_spec irq_x19_7_input =
     GPIO_DT_SPEC_GET(DT_PATH(zephyr_user), irq_x19_7_gpios);
 
-gpio_callback irq_x19_7_callback;
+// The GPIO driver of the AM64x (gpio_davinci.c) does not support interrupts:
+// The input is polled by a timer. Consequences:
+// - Pulses (high and low) must be longer than this period to be detected.
+// - 'irq_timestamp_us' is late by up to this period.
+constexpr uint32_t IRQ_X19_7_POLL_PERIOD_US = 1000;
 
-void irq_x19_7_isr(const struct device *, struct gpio_callback *, uint32_t) {
-    irq_throttler_timing_trig.irq();
+// Runs in the context of the system timer interrupt.
+void irq_x19_7_poll(struct k_timer *) {
+    static bool last_level = true; // No edge if the input is high on startup.
+    const bool level = gpio_pin_get_dt(&irq_x19_7_input) > 0;
+    // Triggered on the positive edge.
+    if (level && !last_level) {
+        irq_throttler_timing_trig.irq();
+    }
+    last_level = level;
 }
 
+K_TIMER_DEFINE(irq_x19_7_timer, irq_x19_7_poll, NULL);
+
 int irq_x19_7_init() {
-    if (!device_is_ready(irq_x19_7_input.port)) {
+    if (!gpio_is_ready_dt(&irq_x19_7_input)) {
         LOG_ERR("IrqX19_7 GPIO device is not ready");
         return -ENODEV;
     }
 
-    int result = gpio_pin_configure_dt(&irq_x19_7_input, GPIO_INPUT);
+    const int result = gpio_pin_configure_dt(&irq_x19_7_input, GPIO_INPUT);
     if (result != 0) {
         LOG_ERR("IrqX19_7 GPIO configure failed: %d", result);
         return result;
     }
 
-    // Triggered on the positive edge.
-    result =
-        gpio_pin_interrupt_configure_dt(&irq_x19_7_input, GPIO_INT_EDGE_RISING);
-    if (result != 0) {
-        LOG_ERR("IrqX19_7 interrupt configure failed: %d", result);
-        return result;
-    }
+    k_timer_start(&irq_x19_7_timer, K_USEC(IRQ_X19_7_POLL_PERIOD_US),
+                  K_USEC(IRQ_X19_7_POLL_PERIOD_US));
 
-    gpio_init_callback(&irq_x19_7_callback, irq_x19_7_isr,
-                       BIT(irq_x19_7_input.pin));
-    result = gpio_add_callback(irq_x19_7_input.port, &irq_x19_7_callback);
-    if (result != 0) {
-        LOG_ERR("IrqX19_7 add callback failed: %d", result);
-        return result;
-    }
-
-    LOG_INF("IrqX19_7 ready (port=%s pin=%d)", irq_x19_7_input.port->name,
-            irq_x19_7_input.pin);
+    LOG_INF("IrqX19_7 ready (port=%s pin=%d), polled every %u us",
+            irq_x19_7_input.port->name, irq_x19_7_input.pin,
+            IRQ_X19_7_POLL_PERIOD_US);
     return 0;
 }
 
@@ -101,8 +99,6 @@ void rpmsg_manager(void *, void *, void *) {
     }
     transport.process_messages();
 }
-
-void imu_runner(void *, void *, void *) { imu::run(endpoint_cmd); }
 
 ModelM7StatusChannel_t channel_status(const rpmsg::Endpoint &endpoint) {
     const rpmsg::Counters counters = endpoint.counters();
@@ -125,9 +121,7 @@ void send_m7_status() {
         transport.mailbox_last_error_code();
     msg.status.status_zephyr.mailbox_notify_coalesced =
         transport.mailbox_notify_coalesced();
-    msg.status.status_imu = imu::status();
     msg.status.channel_cmd = channel_status(endpoint_cmd);
-    msg.status.channel_imu = channel_status(imu::endpoint_imu);
 
     const int result = endpoint_cmd.send(&msg, sizeof(msg));
     if (result < 0) {
@@ -138,7 +132,6 @@ void send_m7_status() {
     }
 }
 
-// In its own thread: The status must keep flowing if the IMU fails or hangs.
 void m7_status_runner(void *, void *, void *) {
     // The first Linux message lets OpenAMP learn the CMD return address.
     k_sem_take(&cmd_ready, K_FOREVER);
@@ -152,15 +145,13 @@ void m7_status_runner(void *, void *, void *) {
 
 K_THREAD_DEFINE(rpmsg_manager_thread, APP_TASK_STACK_SIZE, rpmsg_manager, NULL, NULL, NULL,
                 K_PRIO_COOP(8), 0, SYS_FOREVER_MS);
-K_THREAD_DEFINE(imu_thread, APP_TASK_STACK_SIZE, imu_runner, NULL, NULL, NULL,
-                K_PRIO_PREEMPT(0), 0, SYS_FOREVER_MS);
 K_THREAD_DEFINE(m7_status_thread, APP_TASK_STACK_SIZE, m7_status_runner, NULL,
                 NULL, NULL, K_PRIO_PREEMPT(1), 0, SYS_FOREVER_MS);
 
 } // namespace
 
 int main(void) {
-    LOG_INF("Starting Verdin iMX8MP OpenAMP RpMsg demo");
+    LOG_INF("Starting phyBOARD-Electra AM64x M4F OpenAMP RpMsg demo");
 
     k_thread_start(rpmsg_manager_thread);
 
@@ -171,14 +162,6 @@ int main(void) {
         LOG_INF("Linux RPMsg App endpoint_cmd is ready");
     }
 
-    result = transport.attach(imu::endpoint_imu);
-    if (result != 0) {
-        LOG_ERR("Could not create IMU RPMsg endpoint_imu: %d", result);
-    } else {
-        LOG_INF("Linux RPMsg IMU endpoint_imu is ready");
-    }
-
-    k_thread_start(imu_thread);
     k_thread_start(m7_status_thread);
 
     result = irq_x19_7_init();

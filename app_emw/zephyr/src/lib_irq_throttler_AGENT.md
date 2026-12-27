@@ -177,7 +177,7 @@ app_emw/linux/src/app_emw/lib/util_cmd_to_a53.py
 # These must match util_messages_to_A53.py.
 class MSG_ID_M7_to_A53(enum.IntEnum):
     STATUS = 1
-    IMU_STATUS = 2
+    # 2: was IMU_STATUS
     IRQ_X19_7 = 3
 ```
 
@@ -186,7 +186,7 @@ app_emw/zephyr/src/messages_to_A53.hpp
 // These must match util_messages_to_A53.py.
 enum class MSG_ID_M7_to_A53 : uint8_t {
     STATUS = 1,
-    IMU_STATUS = 2,
+    // 2: was IMU_STATUS
     IRQ_X19_7 = 3,
 };
 ```

@@ -2,6 +2,9 @@
 
 A series of demos and best practices for the Toradex Verdin i.MX 8M Plus
 
+Branch `am64`: `app_emw` runs on the phyBOARD-Electra AM64x, see [app_emw/README.md](app_emw/README.md).
+The other demos and the instructions below are for the Verdin i.MX 8M Plus.
+
 ## References
 
 - [Toradex Verdin i.MX 8M Plus](https://www.toradex.com/de/computer-on-modules/verdin-arm-family/nxp-imx-8m-plus)

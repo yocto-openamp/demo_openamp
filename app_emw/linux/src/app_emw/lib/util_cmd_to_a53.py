@@ -14,7 +14,7 @@ from app_emw.lib.util_cmd import MsgHeader
 # These must match messages_to_A53.hpp.
 class MSG_ID_M7_to_A53(enum.IntEnum):
     STATUS = 1
-    IMU_STATUS = 2
+    # 2: was IMU_STATUS
     IRQ_X19_7 = 3
 
 
@@ -84,17 +84,6 @@ class HandlerCmdA53(abc.ABC):
         payload_cmd = payload_rpmsg[self._HEADER_SIZE :]
 
         match header.msg_id:
-            case MSG_ID_M7_to_A53.IMU_STATUS:
-                renderer = RendererCPP(model=datamodels_emw.ModelImuStatus())
-                status_size = ctypes.sizeof(renderer.ctypes_model)
-                if len(payload_cmd) != status_size:
-                    raise RuntimeError(f"Unexpected IMU status size {len(payload_cmd)}")
-
-                imu_status = renderer.deserialize_from_cpp(payload_cmd)
-                assert isinstance(imu_status, datamodels_emw.ModelImuStatus)
-
-                self.handle_imu_status(imu_status=imu_status)
-
             case MSG_ID_M7_to_A53.STATUS:
                 renderer = RendererCPP(model=datamodels_emw.ModelM7Status())
                 status_size = ctypes.sizeof(renderer.ctypes_model)
@@ -123,9 +112,6 @@ class HandlerCmdA53(abc.ABC):
                 raise RuntimeError(f"Unexpected message id {header.msg_id}")
 
     @abc.abstractmethod
-    def handle_imu_status(self, imu_status: datamodels_emw.ModelImuStatus) -> None: ...
-
-    @abc.abstractmethod
     def handle_m7_status(self, m7_status: datamodels_emw.ModelM7Status) -> None: ...
 
     @abc.abstractmethod
@@ -134,10 +120,6 @@ class HandlerCmdA53(abc.ABC):
 
 class HandlerCmdA53Console(HandlerCmdA53):
     @typing.override
-    def handle_imu_status(self, imu_status: datamodels_emw.ModelImuStatus) -> None:
-        self.print(imu_status=imu_status)
-
-    @typing.override
     def handle_m7_status(self, m7_status: datamodels_emw.ModelM7Status) -> None:
         assert isinstance(m7_status, datamodels_emw.ModelM7Status)
         print(
@@ -145,19 +127,14 @@ class HandlerCmdA53Console(HandlerCmdA53):
             f" mailbox_notify_err={m7_status.status_zephyr.mailbox_notify_err}"
             f" mailbox_last_error_code={m7_status.status_zephyr.mailbox_last_error_code}"
             f" mailbox_notify_coalesced={m7_status.status_zephyr.mailbox_notify_coalesced}"
-            f" sample_fetch_err={m7_status.status_imu.sample_fetch_err}"
-            f" sample_gap_max_us={m7_status.status_imu.sample_gap_max_us}"
         )
-        for name, channel in (
-            ("CMD", m7_status.channel_cmd),
-            ("IMU", m7_status.channel_imu),
-        ):
-            print(
-                f"M7 channel {name}: tx_ok={channel.tx_ok}"
-                f" tx_err={channel.tx_err}"
-                f" tx_last_err={channel.tx_last_err}"
-                f" rx_ok={channel.rx_ok}"
-            )
+        channel = m7_status.channel_cmd
+        print(
+            f"M7 channel CMD: tx_ok={channel.tx_ok}"
+            f" tx_err={channel.tx_err}"
+            f" tx_last_err={channel.tx_last_err}"
+            f" rx_ok={channel.rx_ok}"
+        )
 
     @typing.override
     def handle_irq_x19_7(self, irq_x19_7: datamodels_emw.ModelIrqX19_7) -> None:
@@ -172,19 +149,4 @@ class HandlerCmdA53Console(HandlerCmdA53):
             f" irq_timestamp_us={irq_x19_7.irq_timestamp_us}"
             f" irq_counter={irq_x19_7.irq_counter}"
             f" irq_dropped_counter={irq_x19_7.irq_dropped_counter}"
-        )
-
-    @staticmethod
-    def print(imu_status: datamodels_emw.ModelImuStatus) -> None:
-        assert isinstance(imu_status, datamodels_emw.ModelImuStatus)
-        # Accel values are in m/s^2, gyro values in rad/s.
-        print(
-            f"IMU status: count={imu_status.measurement_count}"
-            f" errors={imu_status.measurement_count_error}"
-            f" accel={imu_status.accel_x:+6.3f}"
-            f"/{imu_status.accel_y:+6.3f}"
-            f"/{imu_status.accel_z:+6.3f}"
-            f" gyro={imu_status.gyro_x:+6.3f}"
-            f"/{imu_status.gyro_y:+6.3f}"
-            f"/{imu_status.gyro_z:+6.3f}"
         )

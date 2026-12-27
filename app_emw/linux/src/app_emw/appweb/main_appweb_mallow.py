@@ -23,7 +23,6 @@ from app_emw.lib import (
     util_app_emw,
     util_cmd_to_a53,
     util_constants,
-    util_datasource_sht40,
     util_logging,
     util_observer_push,
 )
@@ -57,18 +56,6 @@ class HandlerCmdA53(util_cmd_to_a53.HandlerCmdA53):
             )
 
             self.observer.send_message(message=message)
-
-    @typing.override
-    def handle_imu_status(self, imu_status: datamodels_emw.ModelImuStatus) -> None:
-        assert isinstance(imu_status, datamodels_emw.ModelImuStatus)
-
-        if False:
-            util_cmd_to_a53.HandlerCmdA53Console.print(imu_status=imu_status)
-
-        self._notify(
-            topic=f"{util_constants.PREFIX_M7}/imu_status",
-            data=imu_status,
-        )
 
     @typing.override
     def handle_m7_status(self, m7_status: datamodels_emw.ModelM7Status) -> None:
@@ -111,19 +98,10 @@ async def lifespan(_app: FastAPI):
     util_datasinks.logger_sink(observer=webui_state.observer)
 
     task_app_emw = asyncio.create_task(
-        util_app_emw.app_emw(
-            handler_cmd_a53=webui_state.handler_cmd_A53,
-            observer=webui_state.observer,
-        ),
+        util_app_emw.app_emw(handler_cmd_a53=webui_state.handler_cmd_A53),
         name="app_emw",
     )
     task_app_emw.add_done_callback(_log_task_result)
-
-    task_sht40 = asyncio.create_task(
-        util_datasource_sht40.sht40_task(observer=webui_state.observer),
-        name="sht40_task",
-    )
-    task_sht40.add_done_callback(_log_task_result)
 
     task_observer_push = asyncio.create_task(
         util_observer_push.observer_push_task(observer=webui_state.observer),

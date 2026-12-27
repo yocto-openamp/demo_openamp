@@ -16,11 +16,11 @@ time docker run --rm -it \
 	ghcr.io/yocto-openamp/zephyr-dev:$(uname -m) \
 	west build \
 	$PRISTINE \
-	--board verdin_imx8mp/mimx8ml8/m7 \
+	--board phyboard_electra/am6442/m4 \
 	--build-dir "$PWD/build" \
 	"$PWD/zephyr" \
 	-- \
-	-DCONF_FILE=prj_verdin_imx8mp.conf \
-	-DDTC_OVERLAY_FILE=prj_verdin_imx8mp.overlay
+	-DCONF_FILE=prj_phyboard_electra_m4.conf \
+	-DDTC_OVERLAY_FILE=prj_phyboard_electra_m4.overlay
 
 # ENV CCACHE_DIR=/opt/ccache

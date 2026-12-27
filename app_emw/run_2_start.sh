@@ -1,4 +1,6 @@
-set -x
+#!/usr/bin/env bash
+# On the board: Start the zephyr application and the python application.
+set -euo pipefail
 
 REPO_DIR=$(dirname "$PWD")
 if [[ ! -f $REPO_DIR/PROJECT_MARKER.txt ]]; then
@@ -6,17 +8,7 @@ if [[ ! -f $REPO_DIR/PROJECT_MARKER.txt ]]; then
 	exit 1
 fi
 
-modprobe rpmsg_ns
-modprobe rpmsg_ctrl
-modprobe rpmsg_char
-# modprobe -r imx_rpmsg_tty 2>/dev/null || true
-# modprobe -r rpmsg-client-sample 2>/dev/null || true
+./run_2_load_firmware.sh
 
-mkdir -p /home/torizon/firmware
-echo stop > /sys/class/remoteproc/remoteproc0/state 2>/dev/null || true
-echo /home/torizon/firmware > /sys/module/firmware_class/parameters/path
-cp ./build/zephyr/demo_rpmsg.elf /home/torizon/firmware
-echo demo_rpmsg.elf > /sys/class/remoteproc/remoteproc0/firmware
-echo start > /sys/class/remoteproc/remoteproc0/state
-
-$REPO_DIR/app_emw/.venv/bin/python -m app_emw.app.main_app_emw
+# sudo: /dev/rpmsg* is only accessible by root
+exec sudo "$REPO_DIR/app_emw/.venv/bin/python" -m app_emw.app.main_app_emw
