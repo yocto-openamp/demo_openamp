@@ -3,8 +3,30 @@
 How to measure the response time of the M4F with the
 [response_time_analyzer](https://github.com/hmaerki/response_time_analyzer), and why this requires an interrupt.
 
-**Status 2026-12-27: Implemented in [demo_rpmsg_am64](../demo_rpmsg_am64/README.md), the response time is not measured
-yet.** The firmware in this folder is for the Verdin i.MX8M Plus and the NUCLEO-F722ZE.
+**Status 2026-12-27: Implemented in [demo_rpmsg_am64](../demo_rpmsg_am64/README.md) and measured.** The firmware in this
+folder is for the Verdin i.MX8M Plus and the NUCLEO-F722ZE.
+
+## Results
+
+**The M4F typically responds in 0.4 us. The slowest response seen was 3.2 us.**
+
+| | Measurements | Typical | Slowest |
+|---|---|---|---|
+| AM64x, firmware only | 163430 | 400 to 416 ns | 0.82 us |
+| AM64x, python application and RPMsg running | 163428 | 400 to 416 ns | 2.0 us |
+| i.MX8M Plus, for comparison | 106518 | 800 to 816 ns | 1.5 us |
+
+Data: [AM64x](https://github.com/hmaerki/response_time_analyzer/tree/main/testresults_zephyr_phytec_am64_M4F_2026-12-27a),
+[i.MX8M Plus](https://github.com/hmaerki/response_time_analyzer/tree/main/testresults_zephyr_toradex_imx8mp_2026-08-19a)
+
+* **The times in these data files have to be multiplied by 2**, which is already done in the table above.
+  `response_time_analyser.py` reported half of the time. This is fixed on the branch
+  [fix_bin_width](https://github.com/hmaerki/response_time_analyzer/tree/fix_bin_width).
+* Slow responses are rare, 1 to 18 per run of 20 s. Therefore, the slowest one differs from run to run: The 3.2 us are
+  from another run, which is not in the data files. The reason for the slow responses is not known.
+* The load by RPMsg was low, about 2 messages per second.
+* The comparison is not only about the hardware: The firmware of the AM64x accesses the GPIO registers directly, the one
+  of the i.MX8M Plus uses the GPIO driver of zephyr.
 
 ## Wiring to the Pico analyzer
 
@@ -67,14 +89,12 @@ events, but not to measure the response time:
 | Timer, 1 ms (first version) | 0 to 1 ms, 0.5 ms on average | Measures the period of the timer, not the response time of the system |
 | Timer, faster | up to one period | Same problem, and the timer interrupt loads the CPU permanently |
 | Polling in a loop | short | Occupies the CPU: RPMsg and all threads of lower priority stop |
-| **Interrupt** | to be measured | CPU load only if there is an edge |
+| **Interrupt** | 0.4 us typical | CPU load only if there is an edge |
 
 **Decision: interrupt.**
 
 * It is what we want to know: how fast does a real application react, while RPMsg is running?
-* It is comparable with the i.MX8M Plus, which uses a GPIO interrupt too:
-  [408 ns typical, 736 ns maximum](https://github.com/hmaerki/response_time_analyzer/blob/main/testresults_zephyr_toradex_imx8mp_2026-08-19a/response_simulator_zephyr_hal_1.txt)
-  in 106518 measurements.
+* It is comparable with the i.MX8M Plus, which uses a GPIO interrupt too.
 * `irq_timestamp_us` of `IrqX19_7` gets more accurate, it was up to 1 ms late.
 
 In the interrupt service routine, the output is set first. Everything else, for example `irq_throttler.irq()`, follows.
@@ -123,6 +143,6 @@ Without the Pico: Linux switched the internal pull resistor of the input and obs
 
 ## Open points
 
-* Measure the response time with the Pico.
+* Find the reason for the rare slow responses.
 * If the pin is used while another firmware runs on the M4F: The edges stay enabled in `MCU_GPIO0` until the next reboot.
   Linux continues to get the interrupts, which is harmless.
