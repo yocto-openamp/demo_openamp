@@ -31,6 +31,12 @@ fi
 
 modprobe -a rpmsg_ns rpmsg_ctrl rpmsg_char
 
+# The python application runs as user 'app' and requires access to /dev/rpmsg*.
+# In /run: The rule is gone after a reboot.
+mkdir -p /run/udev/rules.d
+echo 'KERNEL=="rpmsg[0-9]*|rpmsg_ctrl[0-9]*", GROUP="app", MODE="0660"' >/run/udev/rules.d/90-rpmsg.rules
+udevadm control --reload
+
 if [[ $(<"$REMOTEPROC/state") != offline ]]; then
 	echo "Stop $(<"$REMOTEPROC/firmware") on $(<"$REMOTEPROC/name")"
 	echo stop >"$REMOTEPROC/state"

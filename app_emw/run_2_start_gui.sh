@@ -10,5 +10,4 @@ fi
 
 ./run_2_load_firmware.sh
 
-# sudo: /dev/rpmsg* is only accessible by root
-exec sudo "$REPO_DIR/app_emw/.venv/bin/python" -m app_emw.appweb.main_appweb_mallow
+exec "$REPO_DIR/app_emw/.venv/bin/python" -m app_emw.appweb.main_appweb_mallow
