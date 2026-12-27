@@ -11,6 +11,16 @@
 / {
     chosen {
         zephyr,ipc = &ipc0;
+        zephyr,ram-console = &trace;
+    };
+
+    /* The log, read by Linux: The last 4 KB of the reserved memory.
+     * Not in the memory of the M4F: If the M4F stops with a fatal error, Linux
+     * freezes as soon as it reads memory of the M4F. */
+    trace: memory@a4fff000 {
+        compatible = "zephyr,memory-region", "mmio-sram";
+        reg = <0xa4fff000 DT_SIZE_K(4)>;
+        zephyr,memory-region = "TRACE";
     };
 
     /* The IPM API used by lib_rpmsg.cpp on top of the MBOX driver.
@@ -25,7 +35,15 @@
         /* The IrqX19_7 input. The name is from the Mallow board, on this board:
          * X28 pin 75 = X_MCU_UART1_RX = MCU_GPIO0_14, 3.3V. GND: X28 pin 76. */
         irq-x19-7-gpios = <&mcu_gpio0 14 GPIO_ACTIVE_HIGH>;
+        /* Follows irq-x19-7 to measure the response time:
+         * X28 pin 74 = X_MCU_UART1_TX = MCU_GPIO0_15, 3.3V. */
+        response-gpios = <&mcu_gpio0 15 GPIO_ACTIVE_HIGH>;
     };
+};
+
+/* 4 KB less than in the board file: See 'trace' */
+&ddr1 {
+    reg = <0xa4101000 (DT_SIZE_M(15) - DT_SIZE_K(8))>;
 };
 
 &main_mbox6 {
@@ -38,8 +56,12 @@
         /* Pull-down: no interrupts if nothing is connected */
         pinmux = <K3_PINMUX(0x0038, PIN_INPUT_PULLDOWN, MUX_MODE_7)>;
     };
+    response_default: response_default {
+        /* An output. PIN_INPUT: The level may be read back, also from Linux. */
+        pinmux = <K3_PINMUX(0x003C, PIN_INPUT, MUX_MODE_7)>;
+    };
 };
 
 &mcu_gpio0 {
-    pinctrl-0 = <&mcu_gpio0_led_default &irq_x19_7_default>;
+    pinctrl-0 = <&mcu_gpio0_led_default &irq_x19_7_default &response_default>;
 };

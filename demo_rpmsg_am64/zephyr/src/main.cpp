@@ -5,12 +5,18 @@
 #include "generated_m7_status_struct.hpp"
 #include "lib_irq_throttler.hpp"
 #include "lib_rpmsg.hpp"
+#include "lib_soc_address.hpp"
+#include "lib_tisci.hpp"
 #include "messages.hpp"
 #include "messages_to_A53.hpp"
 
 #include <zephyr/drivers/gpio.h>
+#include <zephyr/irq.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/sys_io.h>
+
+#include <cmsis_core.h>
 
 #include <cstdint>
 #include <cstring>
@@ -49,47 +55,127 @@ IrqThrottler irq_throttler_timing_trig{
         .message_id = commands::MSG_ID_M7_to_A53::IRQ_X19_7,
     }};
 
-// The IrqX19_7 input, see prj_phyboard_electra_m4.overlay.
+// The IrqX19_7 input and the response output, see
+// prj_phyboard_electra_m4.overlay.
 const gpio_dt_spec irq_x19_7_input =
     GPIO_DT_SPEC_GET(DT_PATH(zephyr_user), irq_x19_7_gpios);
+const gpio_dt_spec response_output =
+    GPIO_DT_SPEC_GET(DT_PATH(zephyr_user), response_gpios);
+
+#define IRQ_X19_7_GPIO_NODE DT_GPIO_CTLR(DT_PATH(zephyr_user), irq_x19_7_gpios)
+BUILD_ASSERT(DT_SAME_NODE(IRQ_X19_7_GPIO_NODE,
+                          DT_GPIO_CTLR(DT_PATH(zephyr_user), response_gpios)),
+             "The interrupt service routine requires both pins on one port");
+BUILD_ASSERT(DT_SAME_NODE(IRQ_X19_7_GPIO_NODE, DT_NODELABEL(mcu_gpio0)),
+             "The interrupt router below belongs to mcu_gpio0");
 
 // The GPIO driver of the AM64x (gpio_davinci.c) does not support interrupts:
-// The input is polled by a timer. Consequences:
-// - Pulses (high and low) must be longer than this period to be detected.
-// - 'irq_timestamp_us' is late by up to this period.
-constexpr uint32_t IRQ_X19_7_POLL_PERIOD_US = 1000;
+// The interrupt is configured here.
+//   MCU_GPIO0_14 -> router input 14 -> router output 4 -> NVIC 0 of the M4F
+// See ../../../demo_response_time/README_am64.md
+constexpr uint16_t ROUTER_DEVICE_ID = 5; // MCU_MCU_GPIOMUX_INTROUTER0
+constexpr uint16_t ROUTER_INPUT =
+    DT_GPIO_PIN(DT_PATH(zephyr_user), irq_x19_7_gpios);
+constexpr uint16_t ROUTER_OUTPUT = 4; // 4 to 7 belong to the M4F
+#define IRQ_X19_7_NVIC 0
+#define IRQ_X19_7_PRIORITY 0
 
-// Runs in the context of the system timer interrupt.
-void irq_x19_7_poll(struct k_timer *) {
-    static bool last_level = true; // No edge if the input is high on startup.
-    const bool level = gpio_pin_get_dt(&irq_x19_7_input) > 0;
-    // Triggered on the positive edge.
-    if (level && !last_level) {
-        irq_throttler_timing_trig.irq();
-    }
-    last_level = level;
+constexpr uint32_t PIN_IRQ_X19_7 =
+    BIT(DT_GPIO_PIN(DT_PATH(zephyr_user), irq_x19_7_gpios));
+constexpr uint32_t PIN_RESPONSE =
+    BIT(DT_GPIO_PIN(DT_PATH(zephyr_user), response_gpios));
+
+// Offsets to the address in the device tree
+constexpr int32_t GPIO_BINTEN = -0x08;
+constexpr int32_t GPIO_SET_DATA = 0x08;
+constexpr int32_t GPIO_CLR_DATA = 0x0c;
+constexpr int32_t GPIO_IN_DATA = 0x10;
+constexpr int32_t GPIO_SET_RIS_TRIG = 0x14;
+constexpr int32_t GPIO_SET_FAL_TRIG = 0x1c;
+constexpr int32_t GPIO_INTSTAT = 0x24;
+
+// Set by irq_x19_7_init(), before the interrupt is enabled.
+mem_addr_t gpio_base = 0;
+
+uint32_t gpio_read(int32_t offset) { return sys_read32(gpio_base + offset); }
+
+void gpio_write(int32_t offset, uint32_t value) {
+    sys_write32(value, gpio_base + offset);
 }
 
-K_TIMER_DEFINE(irq_x19_7_timer, irq_x19_7_poll, NULL);
+bool irq_x19_7_read() { return gpio_read(GPIO_IN_DATA) & PIN_IRQ_X19_7; }
+
+void response_write(bool level) {
+    gpio_write(level ? GPIO_SET_DATA : GPIO_CLR_DATA, PIN_RESPONSE);
+}
+
+bool irq_x19_7_last_level = false;
+
+// Called on both edges. Registers are accessed directly and the response is
+// written first: The response time is measured by the response_time_analyzer.
+void irq_x19_7_isr(const void *) {
+    bool level = irq_x19_7_read();
+    while (true) {
+        response_write(level);
+        gpio_write(GPIO_INTSTAT, PIN_IRQ_X19_7);
+
+        if (level && !irq_x19_7_last_level) {
+            irq_throttler_timing_trig.irq();
+        }
+        irq_x19_7_last_level = level;
+
+        // The input may have changed since it was read.
+        const bool level_now = irq_x19_7_read();
+        if (level_now == level) {
+            return;
+        }
+        level = level_now;
+    }
+}
 
 int irq_x19_7_init() {
-    if (!gpio_is_ready_dt(&irq_x19_7_input)) {
+    if (!gpio_is_ready_dt(&irq_x19_7_input) ||
+        !gpio_is_ready_dt(&response_output)) {
         LOG_ERR("IrqX19_7 GPIO device is not ready");
         return -ENODEV;
     }
 
-    const int result = gpio_pin_configure_dt(&irq_x19_7_input, GPIO_INPUT);
+    gpio_base = soc::local_address(DT_REG_ADDR(IRQ_X19_7_GPIO_NODE));
+
+    int result = gpio_pin_configure_dt(&irq_x19_7_input, GPIO_INPUT);
     if (result != 0) {
         LOG_ERR("IrqX19_7 GPIO configure failed: %d", result);
         return result;
     }
+    result = gpio_pin_configure_dt(&response_output, GPIO_OUTPUT_INACTIVE);
+    if (result != 0) {
+        LOG_ERR("Response GPIO configure failed: %d", result);
+        return result;
+    }
 
-    k_timer_start(&irq_x19_7_timer, K_USEC(IRQ_X19_7_POLL_PERIOD_US),
-                  K_USEC(IRQ_X19_7_POLL_PERIOD_US));
+    result = tisci::route_interrupt(ROUTER_DEVICE_ID, ROUTER_INPUT, ROUTER_OUTPUT);
+    if (result != 0) {
+        LOG_ERR("IrqX19_7 interrupt route failed: %d", result);
+        return result;
+    }
 
-    LOG_INF("IrqX19_7 ready (port=%s pin=%d), polled every %u us",
+    IRQ_CONNECT(IRQ_X19_7_NVIC, IRQ_X19_7_PRIORITY, irq_x19_7_isr, NULL, 0);
+
+    // No edge if the input is high on startup.
+    irq_x19_7_last_level = irq_x19_7_read();
+    response_write(irq_x19_7_last_level);
+
+    gpio_write(GPIO_INTSTAT, PIN_IRQ_X19_7);
+    // Linux enables the interrupts of all banks too.
+    gpio_write(GPIO_BINTEN, gpio_read(GPIO_BINTEN) | BIT(0));
+    NVIC_ClearPendingIRQ(static_cast<IRQn_Type>(IRQ_X19_7_NVIC));
+    irq_enable(IRQ_X19_7_NVIC);
+    gpio_write(GPIO_SET_RIS_TRIG, PIN_IRQ_X19_7);
+    gpio_write(GPIO_SET_FAL_TRIG, PIN_IRQ_X19_7);
+
+    LOG_INF("IrqX19_7 ready (port=%s pin=%d, response pin=%d), interrupt",
             irq_x19_7_input.port->name, irq_x19_7_input.pin,
-            IRQ_X19_7_POLL_PERIOD_US);
+            response_output.pin);
     return 0;
 }
 
