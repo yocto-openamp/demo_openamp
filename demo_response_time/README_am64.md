@@ -21,6 +21,27 @@ yet.** The firmware in this folder is for the Verdin i.MX8M Plus and the NUCLEO-
 * `MCU_GPIO0_14` is also the input `IrqX19_7` of `demo_rpmsg_am64`.
 * Never drive X28 pin 75 from Linux (`gpioset`) while the Pico is connected: two outputs would work against each other.
 
+### Orientation of X28
+
+PCB 1566.2, component side up, X28 along the top edge, power connectors X5 and X29 at the top left:
+
+```
+ ================ board edge ===================================
+ power    80  78 [76][74] 72  70  ...  6   4   2     outer row, even
+ X5/X29   79  77 [75] 73  71  69  ...  5   3  (1)    inner row, odd
+              ^ mounting hole X25              ^ pin 1
+```
+
+* Pin 1 is in the inner row, at the end far from the power connectors.
+* The three wires are at the end of the power connectors. Pins 79 and 80 are the first pair at this end!
+
+Verify with a multimeter before connecting the Pico:
+
+* Board off: pins 73 and 76 are connected to the mounting hole X25 (GND).
+* Board on, against GND: pin 1 is 3.3V, pin 2 is 5V.
+
+### Measure
+
 Load the firmware on the board: `demo_rpmsg_am64/run_2_load_firmware.sh`. Python is not required.
 
 Measure, on the PC where the Pico is connected. This takes 20 s:
