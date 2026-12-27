@@ -11,3 +11,5 @@ coreA53/tests/schema_model_list.py
 uv.lock
 app_emw/data/*
 app_emw/.cache/
+demo_rpmsg_am64/data/*
+demo_rpmsg_am64/.cache/

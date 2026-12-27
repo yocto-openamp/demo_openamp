@@ -165,11 +165,23 @@ class Rpmsg:
                 raise FileNotFoundError(path)
             return path
 
-        controls = sorted(pathlib.Path("/dev").glob("rpmsg_ctrl*"))
+        # Every remote processor has its own control device. Select the one on the
+        # same virtio device as the channel, for example for
+        #   /sys/bus/rpmsg/devices/virtio1.rpmsg-emw-CMD.-1.1024
+        # this is
+        #   /sys/bus/rpmsg/devices/virtio1.rpmsg_ctrl.0.0/rpmsg/rpmsg_ctrl1
+        assert self.channel is not None
+        virtio_name = self.channel.name.partition(".")[0]
+        controls = [
+            pathlib.Path("/dev") / path.name
+            for path in self.RPMSG_BUS_DEVICES.glob(
+                f"{virtio_name}.rpmsg_ctrl.*/rpmsg/rpmsg_ctrl*"
+            )
+        ]
         if len(controls) != 1:
             raise RuntimeError(
-                f"expected one /dev/rpmsg_ctrl* device, found {len(controls)}; "
-                "select one with --control"
+                f"expected one rpmsg_ctrl device for {self.channel.name}, "
+                f"found {len(controls)}; specify 'control_name'"
             )
         return controls[0]
 

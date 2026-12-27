@@ -89,4 +89,4 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["coreA53/src", "app_emw/linux/src"]
+pythonpath = ["coreA53/src", "app_emw/linux/src", "demo_rpmsg_am64/linux/src"]
