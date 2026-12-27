@@ -65,8 +65,13 @@ sudo cat /sys/kernel/debug/remoteproc/remoteproc2/trace0
 
 *** Booting Zephyr OS build 4.5.99 ***
 [00:00:00.000,000] <inf> demo_rpmsg_am64: Starting phyBOARD-Electra AM64x M4F OpenAMP RpMsg demo
-[00:00:00.013,000] <inf> demo_rpmsg_am64: Linux RPMsg App endpoint_cmd is ready
+[00:00:00.015,000] <inf> demo_rpmsg_am64: Linux RPMsg App endpoint_cmd is ready
+[00:00:00.015,000] <inf> lib_tisci: Release route 14 -> 4: -1
+[00:00:00.016,000] <inf> lib_tisci: Set route 14 -> 4: 0
+[00:00:00.016,000] <inf> demo_rpmsg_am64: IrqX19_7 ready (port=gpio@4201010 pin=14, response pin=15), interrupt
 ```
+
+`Release route ...: -1` is expected on the first start: There is no route yet.
 
 `Could not send irq message: -2003` is expected if python connects later than 5s after the start:
 The M4F does not know the address of the linux endpoint yet.
@@ -76,12 +81,21 @@ The M4F does not know the address of the linux endpoint yet.
 | Signal | Pin | |
 |---|---|---|
 | `MCU_GPIO0_14` (`X_MCU_UART1_RX`) | X28 pin 75 | 3.3V, internal pull-down, rising edge |
+| `MCU_GPIO0_15` (`X_MCU_UART1_TX`) | X28 pin 74 | 3.3V, output, follows the input |
 | GND | X28 pin 76 | |
 
-The zephyr GPIO driver of the AM64x does not support interrupts. The pin is polled every 1 ms:
-Pulses have to be longer than 1 ms, `irq_timestamp_us` is up to 1 ms late.
+Both edges create an interrupt on the M4F. The rising edges are counted.
+The output is used to measure the response time, see
+[README_am64.md](../demo_response_time/README_am64.md).
 
-Test without wiring: Linux may drive the same pin. **Only if nothing is connected to X28 pin 75!**
+Test without wiring, by the internal pull resistor:
+
+```bash
+sudo devmem2 0x04084038 w 0x00060007    # pull-up
+sudo devmem2 0x04084038 w 0x00040007    # pull-down
+```
+
+Or Linux may drive the same pin. **Only if nothing is connected to X28 pin 75!**
 
 ```bash
 sudo gpioset -t 20ms,0 -c gpiochip0 14=1    # pulse
