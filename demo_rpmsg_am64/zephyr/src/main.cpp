@@ -1,0 +1,181 @@
+#include "generated_git_version.hpp"
+// Keep this order: generated_m7_status_struct.hpp references the other structs.
+#include "generated_m7_status_channel_struct.hpp"
+#include "generated_m7_status_zephyr_struct.hpp"
+#include "generated_m7_status_struct.hpp"
+#include "lib_irq_throttler.hpp"
+#include "lib_rpmsg.hpp"
+#include "messages.hpp"
+#include "messages_to_A53.hpp"
+
+#include <zephyr/drivers/gpio.h>
+#include <zephyr/kernel.h>
+#include <zephyr/logging/log.h>
+
+#include <cstdint>
+#include <cstring>
+
+LOG_MODULE_REGISTER(demo_rpmsg_am64);
+
+#define APP_TASK_STACK_SIZE 2048
+
+namespace {
+
+constexpr int32_t M7_STATUS_INTERVAL_MS = 1000;
+
+static_assert(sizeof(GIT_VERSION) <= sizeof(ModelM7Status_t::git_commit),
+              "GIT_VERSION does not fit into git_commit");
+
+K_SEM_DEFINE(cmd_ready, 0, 1);
+
+rpmsg::Transport transport;
+
+int echo(rpmsg::Endpoint &endpoint_cmd, const void *data, std::size_t size,
+         std::uint32_t, void *) {
+    LOG_INF("RPMsg received %u bytes: '%.*s'", static_cast<unsigned int>(size),
+            static_cast<int>(size), static_cast<const char *>(data));
+    k_sem_give(&cmd_ready);
+    return endpoint_cmd.send(data, size);
+}
+
+rpmsg::Endpoint endpoint_cmd{"rpmsg-emw-CMD", echo};
+
+// See lib_irq_throttler_AGENT.md.
+IrqThrottler irq_throttler_timing_trig{
+    endpoint_cmd,
+    {
+        .irq_min_interval_us = 500000,
+        .livesign_min_delay_us = 5000000,
+        .message_id = commands::MSG_ID_M7_to_A53::IRQ_X19_7,
+    }};
+
+// The IrqX19_7 input, see prj_phyboard_electra_m4.overlay.
+const gpio_dt_spec irq_x19_7_input =
+    GPIO_DT_SPEC_GET(DT_PATH(zephyr_user), irq_x19_7_gpios);
+
+// The GPIO driver of the AM64x (gpio_davinci.c) does not support interrupts:
+// The input is polled by a timer. Consequences:
+// - Pulses (high and low) must be longer than this period to be detected.
+// - 'irq_timestamp_us' is late by up to this period.
+constexpr uint32_t IRQ_X19_7_POLL_PERIOD_US = 1000;
+
+// Runs in the context of the system timer interrupt.
+void irq_x19_7_poll(struct k_timer *) {
+    static bool last_level = true; // No edge if the input is high on startup.
+    const bool level = gpio_pin_get_dt(&irq_x19_7_input) > 0;
+    // Triggered on the positive edge.
+    if (level && !last_level) {
+        irq_throttler_timing_trig.irq();
+    }
+    last_level = level;
+}
+
+K_TIMER_DEFINE(irq_x19_7_timer, irq_x19_7_poll, NULL);
+
+int irq_x19_7_init() {
+    if (!gpio_is_ready_dt(&irq_x19_7_input)) {
+        LOG_ERR("IrqX19_7 GPIO device is not ready");
+        return -ENODEV;
+    }
+
+    const int result = gpio_pin_configure_dt(&irq_x19_7_input, GPIO_INPUT);
+    if (result != 0) {
+        LOG_ERR("IrqX19_7 GPIO configure failed: %d", result);
+        return result;
+    }
+
+    k_timer_start(&irq_x19_7_timer, K_USEC(IRQ_X19_7_POLL_PERIOD_US),
+                  K_USEC(IRQ_X19_7_POLL_PERIOD_US));
+
+    LOG_INF("IrqX19_7 ready (port=%s pin=%d), polled every %u us",
+            irq_x19_7_input.port->name, irq_x19_7_input.pin,
+            IRQ_X19_7_POLL_PERIOD_US);
+    return 0;
+}
+
+void rpmsg_manager(void *, void *, void *) {
+    if (transport.initialize() != 0) {
+        return;
+    }
+    transport.process_messages();
+}
+
+ModelM7StatusChannel_t channel_status(const rpmsg::Endpoint &endpoint) {
+    const rpmsg::Counters counters = endpoint.counters();
+    return {counters.tx_ok, counters.tx_err, counters.tx_last_err,
+            counters.rx_ok};
+}
+
+void send_m7_status() {
+    // Sent 1:1 over RPMsg: the msg_header followed by the generated M7 status.
+    struct __attribute__((packed)) {
+        commands::msg_header header;
+        ModelM7Status_t status;
+    } msg = {};
+    msg.header.msg_id =
+        static_cast<int16_t>(commands::MSG_ID_M7_to_A53::STATUS);
+    msg.header.msg_size = sizeof(msg);
+    std::memcpy(msg.status.git_commit, GIT_VERSION, sizeof(GIT_VERSION));
+    msg.status.status_zephyr.mailbox_notify_err = transport.mailbox_notify_err();
+    msg.status.status_zephyr.mailbox_last_error_code =
+        transport.mailbox_last_error_code();
+    msg.status.status_zephyr.mailbox_notify_coalesced =
+        transport.mailbox_notify_coalesced();
+    msg.status.channel_cmd = channel_status(endpoint_cmd);
+
+    const int result = endpoint_cmd.send(&msg, sizeof(msg));
+    if (result < 0) {
+        LOG_WRN("Could not send M7 status: %d", result);
+    } else if (static_cast<std::size_t>(result) != sizeof(msg)) {
+        LOG_WRN("Incomplete M7 status: %d of %u bytes", result,
+                static_cast<unsigned int>(sizeof(msg)));
+    }
+}
+
+void m7_status_runner(void *, void *, void *) {
+    // The first Linux message lets OpenAMP learn the CMD return address.
+    k_sem_take(&cmd_ready, K_FOREVER);
+
+    while (true) {
+        // Sleep first to stay out of the Linux ping-pong on this channel.
+        k_sleep(K_MSEC(M7_STATUS_INTERVAL_MS));
+        send_m7_status();
+    }
+}
+
+K_THREAD_DEFINE(rpmsg_manager_thread, APP_TASK_STACK_SIZE, rpmsg_manager, NULL, NULL, NULL,
+                K_PRIO_COOP(8), 0, SYS_FOREVER_MS);
+K_THREAD_DEFINE(m7_status_thread, APP_TASK_STACK_SIZE, m7_status_runner, NULL,
+                NULL, NULL, K_PRIO_PREEMPT(1), 0, SYS_FOREVER_MS);
+
+} // namespace
+
+int main(void) {
+    LOG_INF("Starting phyBOARD-Electra AM64x M4F OpenAMP RpMsg demo");
+
+    k_thread_start(rpmsg_manager_thread);
+
+    int result = transport.attach(endpoint_cmd);
+    if (result != 0) {
+        LOG_ERR("Could not create CMD RPMsg endpoint_cmd: %d", result);
+    } else {
+        LOG_INF("Linux RPMsg App endpoint_cmd is ready");
+    }
+
+    k_thread_start(m7_status_thread);
+
+    result = irq_x19_7_init();
+    if (result != 0) {
+        LOG_ERR("Could not initialize IrqX19_7: %d", result);
+    }
+
+    if (true) {
+        k_sleep(K_FOREVER);
+    } else {
+        k_sleep(K_SECONDS(5));
+    
+        LOG_INF("Done");
+    }
+
+    return 0;
+}

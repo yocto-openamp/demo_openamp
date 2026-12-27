@@ -1,0 +1,45 @@
+/*
+ * phyBOARD-Electra AM64x, core M4F.
+ *
+ * The board file of Zephyr already defines the shared memory and the resource
+ * table. Both match the reserved memory in the Linux device tree:
+ *   0xa4000000: vrings and buffers, 0xa4100000: resource table
+ *
+ * The mailbox is based on zephyr/boards/ti/sk_am64/sk_am64_am6442_m4.dts
+ */
+
+/ {
+    chosen {
+        zephyr,ipc = &ipc0;
+    };
+
+    /* The IPM API used by lib_rpmsg.cpp on top of the MBOX driver.
+     * Same FIFOs as in the Linux device tree, node 'mbox-m4-0'. */
+    ipc0: ipc {
+        compatible = "zephyr,mbox-ipm";
+        mboxes = <&main_mbox6 0>, <&main_mbox6 1>;
+        mbox-names = "tx", "rx";
+    };
+
+    zephyr,user {
+        /* The IrqX19_7 input. The name is from the Mallow board, on this board:
+         * X28 pin 75 = X_MCU_UART1_RX = MCU_GPIO0_14, 3.3V. GND: X28 pin 76. */
+        irq-x19-7-gpios = <&mcu_gpio0 14 GPIO_ACTIVE_HIGH>;
+    };
+};
+
+&main_mbox6 {
+    usr-id = <3>;
+    status = "okay";
+};
+
+&mcu_pinctrl {
+    irq_x19_7_default: irq_x19_7_default {
+        /* Pull-down: no interrupts if nothing is connected */
+        pinmux = <K3_PINMUX(0x0038, PIN_INPUT_PULLDOWN, MUX_MODE_7)>;
+    };
+};
+
+&mcu_gpio0 {
+    pinctrl-0 = <&mcu_gpio0_led_default &irq_x19_7_default>;
+};
