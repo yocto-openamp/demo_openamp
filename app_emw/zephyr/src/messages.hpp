@@ -4,7 +4,7 @@
 
 namespace commands {
 
-// Common header of every RPMsg message. This must match util_messages.py.
+// Common header of every RPMsg message. This must match util_cmd.py.
 typedef struct __attribute__((packed)) {
     int16_t msg_id;
     int16_t msg_size; // Size of the whole message including this header.

@@ -110,7 +110,7 @@ The shared state is handled without locks:
 * `irq_counter` is a Zephyr `atomic_t`, updated with `atomic_inc` and read
   with `atomic_get`. The counters are truncated to `uint16_t` when the
   message is built, which preserves the wrap semantics.
-* `irq_timestamp_us` is 64-bit and written by `irq()` only. The Cortex-M7
+* `irq_timestamp_us` is 64-bit and written by `irq()` only. The Cortex-M4F
   cannot read 64 bits atomically, so the sender thread uses an optimistic
   retry: it clears the `atomic_t` flag `irq_occurred`, copies the timestamp,
   and retries if the flag was set by an interrupt during the copy.
@@ -136,20 +136,12 @@ Create an instance named `irq_throttler_timing_trig`.
 
 ### Interrupt source
 
-The IrqX19_7 interrupt input at X19-7(SODIMM_22) is triggered on the
-positive edge and calls `irq_throttler_timing_trig.irq()`.
+The IrqX19_7 interrupt input is X28 pin 75 (`MCU_GPIO0_14`). The name is from the
+Mallow board. Both edges create an interrupt, only the rising edge calls
+`irq_throttler_timing_trig.irq()`.
 
-There is a loopback from X19-6(SODIMM_20) to X19-7(SODIMM_22):
-
-```bash
-gpiomon SODIMM_22 &
-gpioset --toggle=1000 SODIMM_20=1
-497.762368651   falling "SODIMM_22"
-498.762894224   rising  "SODIMM_22"
-499.763356678   falling "SODIMM_22"
-```
-
-Use X19-6(SODIMM_20) to test the new class!
+Tests with and without wiring: See `IrqX19_7` in
+[README.md](../../README.md#irqx19_7).
 
 ### Message data model
 
@@ -174,7 +166,7 @@ Add a new message ID `IRQ_X19_7`.
 
 demo_rpmsg_am64/linux/src/demo_rpmsg_am64/lib/util_cmd_to_a53.py
 ```python
-# These must match util_messages_to_A53.py.
+# These must match messages_to_A53.hpp.
 class MSG_ID_M7_to_A53(enum.IntEnum):
     STATUS = 1
     # 2: was IMU_STATUS
@@ -183,7 +175,7 @@ class MSG_ID_M7_to_A53(enum.IntEnum):
 
 demo_rpmsg_am64/zephyr/src/messages_to_A53.hpp
 ```C++
-// These must match util_messages_to_A53.py.
+// These must match util_cmd_to_a53.py.
 enum class MSG_ID_M7_to_A53 : uint8_t {
     STATUS = 1,
     // 2: was IMU_STATUS

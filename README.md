@@ -1,6 +1,6 @@
 # demo_openamp
 
-A series of demos and best practices for the Toradex Verdin i.MX 8M Plus
+A series of demos and best practices for OpenAMP on the Toradex Verdin i.MX 8M Plus and the PHYTEC phyBOARD-Electra AM64x
 
 [demo_rpmsg_am64](./demo_rpmsg_am64/README.md) is for the phyBOARD-Electra AM64x (PHYTEC).
 The other demos and the instructions below are for the Verdin i.MX 8M Plus.
@@ -22,8 +22,9 @@ uv venv
 uv sync --all-extras
 ./run_0_codegeneration.sh
 ./run_1_build_full.sh
-./run_2_start_gui.sh
+sudo bash ./run_2_start_gui.sh    # root: loads the firmware on the M7
 ```
 
-Now open http://localhost:8000
+Web GUI: It only listens on localhost of the board. On the PC
+`ssh -L 8000:localhost:8000 torizon@verdin-imx8mp-08910183.local`, then open http://localhost:8000
 

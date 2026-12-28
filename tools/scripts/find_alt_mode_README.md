@@ -49,7 +49,7 @@ Example:
 | 20 | 135 | UART1_RTS | GPIO4_IO23 | mallow datasheets: CTS |
 | 21 | 137 | UART2_RXD | GPIO5_IO24 | |
 | 22 | 139 | UART2_TXD | GPIO5_IO25 | |
-| 23 | 141 | UART2_CTS | GPIO2_IO7 | mallow datasheets: RTS |
+| 23 | 141 | UART2_CTS | GPIO2_IO7 | mallow datasheets: RTS. `uart2rtsgrp`: ALT4, `UART2_DCE_CTS` |
 | 24 | 143 | UART2_RTS | GPIO2_IO6 | mallow datasheets: CTS |
 
 X19-19 -> GPIO4_IO24 -> gpio3grp, pin 

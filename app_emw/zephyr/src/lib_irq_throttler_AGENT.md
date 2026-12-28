@@ -174,7 +174,7 @@ Add a new message ID `IRQ_X19_7`.
 
 app_emw/linux/src/app_emw/lib/util_cmd_to_a53.py
 ```python
-# These must match util_messages_to_A53.py.
+# These must match messages_to_A53.hpp.
 class MSG_ID_M7_to_A53(enum.IntEnum):
     STATUS = 1
     IMU_STATUS = 2
@@ -183,7 +183,7 @@ class MSG_ID_M7_to_A53(enum.IntEnum):
 
 app_emw/zephyr/src/messages_to_A53.hpp
 ```C++
-// These must match util_messages_to_A53.py.
+// These must match util_cmd_to_a53.py.
 enum class MSG_ID_M7_to_A53 : uint8_t {
     STATUS = 1,
     IMU_STATUS = 2,

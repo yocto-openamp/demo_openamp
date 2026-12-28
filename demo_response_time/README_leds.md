@@ -1,4 +1,4 @@
-# 
+# LEDs on the Mallow carrier board
 
 USER_LED_1_RED → SODIMM 52 → i.MX 8M Plus GPIO3_IO00
 USER_LED_1_GREEN → SODIMM 54 → GPIO3_IO01

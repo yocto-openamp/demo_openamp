@@ -33,7 +33,8 @@ constexpr uint8_t ICM45686_INT1_EN_DRDY = 1u << 2;
 constexpr uint8_t ICM45686_INT1_ACTIVE_HIGH = 1u << 0;
 constexpr uint32_t ACCEL_MEASUREMENTS_PER_GYRO = 10;
 constexpr int64_t IMU_STATUS_INTERVAL_MS = 1000;
-// Matches accel-odr and gyro-odr of 12.5 Hz in prj_verdin_imx8mp.overlay.
+// Slower than accel-odr and gyro-odr of 6.4 kHz in prj_verdin_imx8mp.overlay:
+// Most samples are not read. See lib_imu_AGENT.md.
 constexpr int32_t IMU_SAMPLE_INTERVAL_MS = 80;
 
 const spi_dt_spec imu_spi = SPI_DT_SPEC_GET(
